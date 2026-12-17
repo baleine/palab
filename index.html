@@ -63,8 +63,11 @@ function rate(w,g){ // Leitner-System: 0 = falsch, 1 = schwer, 2 = gewusst
  w.due=g===0?Date.now():Date.now()+GAPS[w.box]*DAY;
  S.days[today()]=(S.days[today()]||0)+1;save()}
 function streak(){let n=0,t=Date.now();if(!S.days[today(t)])t-=DAY;while(S.days[today(t)]){n++;t-=DAY}return n}
-function next(){const l=view==='Karten'?due():pool();const o=l.filter(w=>w!==cur&&(view!=='Lücke'||gap(w)));cur=shuffle(o.length?o:l.filter(w=>view!=='Lücke'||gap(w)))[0]||null;open=false;msg='';render()}
-function go(v){view=v;cur=null;['Karten','Quiz','Schreiben','Lücke'].includes(v)?next():render()}
+let back=[],fwd=[];
+function prev(){if(!back.length)return;if(cur)fwd.push(cur);cur=back.pop();open=false;render()}
+function next(){
+ if(view==='Karten'){if(cur)back.push(cur);if(fwd.length){cur=fwd.pop();open=false;render();return}}const l=view==='Karten'?due():pool();const o=l.filter(w=>w!==cur&&(view!=='Lücke'||gap(w)));cur=shuffle(o.length?o:l.filter(w=>view!=='Lücke'||gap(w)))[0]||null;open=false;msg='';render()}
+function go(v){view=v;cur=null;back=[];fwd=[];['Karten','Quiz','Schreiben','Lücke'].includes(v)?next():render()}
 const gap=w=>{const i=w.form?w.ex.toLowerCase().indexOf(w.form.toLowerCase()):-1;return i<0?'':w.ex.slice(0,i)+'_____'+w.ex.slice(i+w.form.length)};
 const example=w=>w.ex?`<p><span class="es">${esc(w.ex)}</span><small>${esc(w.exde)}</small></p>`:'';
 const speakBtn=(t,l)=>`<button data-say="${esc(t)}" data-l="${l}">Anhören</button>`;
@@ -85,10 +88,10 @@ function render(){
   <textarea id="bulk" aria-label="Neue Begriffe" placeholder="el perro ; der Hund ; tiere"></textarea>
   <div class="row"><button class="on" id="addBtn">Hinzufügen</button><button id="exp">Exportieren</button><label>Datei importieren <input type="file" id="file" accept=".csv,.txt,.json"></label></div><p>${esc(msg)}</p>`;
  }else if(!cur){
-  h=`<h2>${view==='Karten'?'Für jetzt ist alles gelernt':'Keine Begriffe vorhanden'}</h2><p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
+  h=`<h2>${view==='Karten'?'Für jetzt ist alles gelernt':'Keine Begriffe vorhanden'}</h2>${view==='Karten'&&back.length?'<button id="pv">← Zurück</button>':''}<p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
  }else{
   const [q,a,ql,al]=sides(cur);
-  if(view==='Karten')h=`<button class="flash ${open?al:ql}" id="flip">${esc(open?a:q)}<small>${open?'Wie gut wusstest du es?':'Antippen oder Leertaste zum Umdrehen'}</small></button><div class="row">${speakBtn(open?a:q,open?al:ql)}${open?'<button data-g="0">1 Nochmal</button><button data-g="1">2 Schwer</button><button data-g="2">3 Gewusst</button>':''}</div>${open?example(cur):''}`;
+  if(view==='Karten')h=`<button class="flash ${open?al:ql}" id="flip">${esc(open?a:q)}<small>${open?'Wie gut wusstest du es?':'Antippen oder Leertaste zum Umdrehen'}</small></button><div class="row">${speakBtn(open?a:q,open?al:ql)}${open?'<button data-g="0">1 Nochmal</button><button data-g="1">2 Schwer</button><button data-g="2">3 Gewusst</button>':''}</div>${open?example(cur):''}<div class="row"><button id="pv" ${back.length?'':'disabled'}>← Zurück</button><button id="nx">Weiter →</button></div>`;
   else{
    h=view==='Lücke'?`<h2 class="es">${esc(gap(cur))}</h2><p>${esc(cur.exde)}</p>`:`<h2 class="${ql}">${esc(q)}</h2>${speakBtn(q,ql)}`;
    if(view==='Quiz'){
@@ -116,6 +119,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.a!==undefined)answer(d.a);
  else if(b.id==='check')answer($('#ans').value);
  else if(b.id==='nx')next();
+ else if(b.id==='pv')prev();
  else if(b.id==='dir'){S.rev=!S.rev;save();go(view)}
  else if(d.del){if(confirm('Begriff löschen?')){const [w]=S.words.splice(+d.del,1);S.removed.push(w.es+'|'+w.de);save();render()}}
  else if(b.id==='addBtn'){msg=add(parse($('#bulk').value))+' Begriffe hinzugefügt';save();render()}
@@ -128,7 +132,10 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.target.id==='ans'&&e.key==='Enter')answer(e.target.value);
- if(view!=='Karten'||!cur||e.target.matches('input,textarea,select'))return;
+ if(view!=='Karten'||e.target.matches('input,textarea,select'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();if(cur)next();return}
+ if(e.key==='ArrowLeft'){e.preventDefault();prev();return}
+ if(!cur)return;
  if(e.code==='Space'){e.preventDefault();open=!open;render()}
  else if(open&&['1','2','3'].includes(e.key)){rate(cur,e.key-1);next()}
 });
