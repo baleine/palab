@@ -53,7 +53,7 @@ const parse=t=>t.split('\n').map(l=>{const [es,de,cat]=l.split(/\t|;| [-–—=]
 if(add(seed.filter(w=>!S.removed.includes(w.es+'|'+w.de))))save();
 const pool=()=>S.words.filter(w=>!cat||w.cat===cat);
 const NEW=20;
-const due=()=>{const p=pool(),left=Math.max(0,NEW-((S.fresh||{})[today()]||0));return[...p.filter(w=>w.due&&w.due<=Date.now()),...p.filter(w=>!w.due).slice(0,left)]};
+const due=()=>{const p=pool(),left=cat?p.length:Math.max(0,NEW-((S.fresh||{})[today()]||0));return[...p.filter(w=>w.due&&w.due<=Date.now()),...p.filter(w=>!w.due).slice(0,left)]};
 const sides=w=>S.rev?[w.de,w.es,'de','es']:[w.es,w.de,'es','de'];
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 function say(t,l){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l==='es'?'es-ES':'de-DE';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}
@@ -78,7 +78,7 @@ function render(){
  const p=pool();let h='';
  if(view==='Heute'){
   const known=p.filter(w=>w.box>=3).length;
-  h=`<h2>${due().length} Karten sind fällig</h2><p>Pro Tag kommen höchstens 20 neue dazu.</p><button class="on" data-go="Karten">Jetzt lernen</button>
+  h=`<h2>${due().length} Karten sind fällig</h2><p>Ohne Kategorieauswahl kommen pro Tag höchstens 20 neue dazu.</p><button class="on" data-go="Karten">Jetzt lernen</button>
   <p>${known} von ${p.length} sicher gelernt</p><progress max="${p.length||1}" value="${known}"></progress>
   <p>Lerntage in Folge: ${streak()}<br>Antworten heute: ${S.days[today()]||0}</p>
   <h3>Letzte 7 Tage</h3>`+[6,5,4,3,2,1,0].map(i=>{const t=Date.now()-i*DAY,n=S.days[today(t)]||0;return`<div class="row"><span style="width:2.5em">${new Date(t).toLocaleDateString('de',{weekday:'short'})}</span><progress style="flex:1;width:auto" max="50" value="${n}"></progress><span>${n}</span></div>`}).join('');
@@ -88,7 +88,7 @@ function render(){
   <textarea id="bulk" aria-label="Neue Begriffe" placeholder="el perro ; der Hund ; tiere"></textarea>
   <div class="row"><button class="on" id="addBtn">Hinzufügen</button><button id="exp">Exportieren</button><label>Datei importieren <input type="file" id="file" accept=".csv,.txt,.json"></label></div><p>${esc(msg)}</p>`;
  }else if(!cur){
-  h=`<h2>${view==='Karten'?'Für jetzt ist alles gelernt':'Keine Begriffe vorhanden'}</h2>${view==='Karten'&&back.length?'<button id="pv">← Zurück</button>':''}<p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
+  h=`<h2>${view==='Karten'?'Für jetzt ist alles gelernt':view==='Lücke'&&pool().length?'Noch keine Beispielsätze in dieser Kategorie':'Keine Begriffe vorhanden'}</h2>${view==='Karten'&&back.length?'<button id="pv">← Zurück</button>':''}<p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
  }else{
   const [q,a,ql,al]=sides(cur);
   if(view==='Karten')h=`<button class="flash ${open?al:ql}" id="flip">${esc(open?a:q)}<small>${open?'Wie gut wusstest du es?':'Antippen oder Leertaste zum Umdrehen'}</small></button><div class="row">${speakBtn(open?a:q,open?al:ql)}${open?'<button data-g="0">1 Nochmal</button><button data-g="1">2 Schwer</button><button data-g="2">3 Gewusst</button>':''}</div>${open?example(cur):''}<div class="row"><button id="pv" ${back.length?'':'disabled'}>← Zurück</button><button id="nx">Weiter →</button></div>`;
