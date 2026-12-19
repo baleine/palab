@@ -72,7 +72,15 @@ const NEW=20;
 const due=()=>{const p=pool(),left=cat?p.length:Math.max(0,NEW-((S.fresh||{})[today()]||0));return[...p.filter(w=>w.due&&w.due<=Date.now()),...p.filter(w=>!w.due).slice(0,left)]};
 const sides=w=>S.rev?[w.de,w.es,'de','es']:[w.es,w.de,'es','de'];
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
-function say(t,l){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l==='es'?'es-ES':'de-DE';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}
+let voices=[];
+const loadV=()=>{try{voices=speechSynthesis.getVoices()}catch(e){}};
+if(window.speechSynthesis){loadV();speechSynthesis.onvoiceschanged=loadV}
+function bestVoice(lang){const p=lang.slice(0,2).toLowerCase();let best=null,top=-1;
+ for(const v of voices){if(v.lang.slice(0,2).toLowerCase()!==p)continue;
+  const s=(/natural|neural|online|premium|enhanced|siri/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(v.lang.replace('_','-').toLowerCase()===lang.toLowerCase()?1:0);
+  if(s>top){top=s;best=v}}
+ return best}
+function say(t,l){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l==='es'?'es-ES':'de-DE';const bv=bestVoice(u.lang);if(bv)u.voice=bv;u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}
 let flt='due';
 const lastOf=w=>w.last!==undefined?w.last:!w.due?-1:w.box===0?0:w.box>=2?2:1;
 const bar=()=>`<div class="row">`+[['due','Fällige',due().length],['0','Nochmal',pool().filter(w=>lastOf(w)===0).length],['1','Schwer',pool().filter(w=>lastOf(w)===1).length],['2','Gewusst',pool().filter(w=>lastOf(w)===2).length]].map(([k,t,n])=>`<button data-f="${k}" class="${view==='Karten'&&flt===k?'on':''}">${t} (${n})</button>`).join('')+`</div>`;
