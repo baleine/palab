@@ -47,7 +47,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('
 function add(list){let n=0;const key=w=>(w.es+'|'+w.de).toLowerCase(),have=new Set(S.words.map(key));
  for(const w of list){const es=String(w.es||'').trim(),de=String(w.de||'').trim();
   if(!es||!de||have.has(key({es,de})))continue;have.add(key({es,de}));
-  S.words.push({es,de,cat:String(w.cat||'eigene').trim(),ex:w.ex||'',exde:w.exde||'',form:w.form||'',box:+w.box||0,due:+w.due||0});n++}
+  S.words.push({es,de,cat:String(w.cat||'eigene').trim(),ex:w.ex||'',exde:w.exde||'',form:w.form||'',box:+w.box||0,due:+w.due||0,last:w.last});n++}
  return n}
 const parse=t=>t.split('\n').map(l=>{const [es,de,cat]=l.split(/\t|;| [-–—=] /);return{es,de,cat}});
 if(add(seed.filter(w=>!S.removed.includes(w.es+'|'+w.de))))save();
@@ -57,7 +57,10 @@ const due=()=>{const p=pool(),left=cat?p.length:Math.max(0,NEW-((S.fresh||{})[to
 const sides=w=>S.rev?[w.de,w.es,'de','es']:[w.es,w.de,'es','de'];
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 function say(t,l){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l==='es'?'es-ES':'de-DE';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}
-function rate(w,g){ // Leitner-System: 0 = falsch, 1 = schwer, 2 = gewusst
+let flt='due';
+const lastOf=w=>w.last!==undefined?w.last:!w.due?-1:w.box===0?0:w.box>=2?2:1;
+const bar=()=>`<div class="row">`+[['due','Fällige',due().length],['0','Nochmal',pool().filter(w=>lastOf(w)===0).length],['1','Schwer',pool().filter(w=>lastOf(w)===1).length],['2','Gewusst',pool().filter(w=>lastOf(w)===2).length]].map(([k,t,n])=>`<button data-f="${k}" class="${view==='Karten'&&flt===k?'on':''}">${t} (${n})</button>`).join('')+`</div>`;
+function rate(w,g){ w.last=g; // Leitner-System: 0 = falsch, 1 = schwer, 2 = gewusst
  if(!w.due){S.fresh=S.fresh||{};S.fresh[today()]=(S.fresh[today()]||0)+1}
  w.box=g===0?0:g===1?Math.max(1,w.box):Math.min(5,w.box+1);
  w.due=g===0?Date.now():Date.now()+GAPS[w.box]*DAY;
@@ -66,7 +69,7 @@ function streak(){let n=0,t=Date.now();if(!S.days[today(t)])t-=DAY;while(S.days[
 let back=[],fwd=[];
 function prev(){if(!back.length)return;if(cur)fwd.push(cur);cur=back.pop();open=false;render()}
 function next(){
- if(view==='Karten'){if(cur)back.push(cur);if(fwd.length){cur=fwd.pop();open=false;render();return}}const l=view==='Karten'?due():pool();const o=l.filter(w=>w!==cur&&(view!=='Lücke'||gap(w)));cur=shuffle(o.length?o:l.filter(w=>view!=='Lücke'||gap(w)))[0]||null;open=false;msg='';render()}
+ if(view==='Karten'){if(cur)back.push(cur);if(fwd.length){cur=fwd.pop();open=false;render();return}}const l=view==='Karten'?(flt==='due'?due():pool().filter(w=>String(lastOf(w))===flt)):pool();const o=l.filter(w=>w!==cur&&(view!=='Lücke'||gap(w)));cur=shuffle(o.length?o:l.filter(w=>view!=='Lücke'||gap(w)))[0]||null;open=false;msg='';render()}
 function go(v){view=v;cur=null;back=[];fwd=[];['Karten','Quiz','Schreiben','Lücke'].includes(v)?next():render()}
 const gap=w=>{const i=w.form?w.ex.toLowerCase().indexOf(w.form.toLowerCase()):-1;return i<0?'':w.ex.slice(0,i)+'_____'+w.ex.slice(i+w.form.length)};
 const example=w=>w.ex?`<p><span class="es">${esc(w.ex)}</span><small>${esc(w.exde)}</small></p>`:'';
@@ -88,7 +91,7 @@ function render(){
   <textarea id="bulk" aria-label="Neue Begriffe" placeholder="el perro ; der Hund ; tiere"></textarea>
   <div class="row"><button class="on" id="addBtn">Hinzufügen</button><button id="exp">Exportieren</button><label>Datei importieren <input type="file" id="file" accept=".csv,.txt,.json"></label></div><p>${esc(msg)}</p>`;
  }else if(!cur){
-  h=`<h2>${view==='Karten'?'Für jetzt ist alles gelernt':view==='Lücke'&&pool().length?'Noch keine Beispielsätze in dieser Kategorie':'Keine Begriffe vorhanden'}</h2>${view==='Karten'&&back.length?'<button id="pv">← Zurück</button>':''}<p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
+  h=`<h2>${view==='Karten'?(flt==='due'?'Für jetzt ist alles gelernt':'Keine Karten in dieser Auswahl'):view==='Lücke'&&pool().length?'Noch keine Beispielsätze in dieser Kategorie':'Keine Begriffe vorhanden'}</h2>${view==='Karten'&&back.length?'<button id="pv">← Zurück</button>':''}<p>Wähle eine andere Kategorie, übe im Quiz oder füge in der Liste neue Begriffe hinzu.</p>`;
  }else{
   const [q,a,ql,al]=sides(cur);
   if(view==='Karten')h=`<button class="flash ${open?al:ql}" id="flip">${esc(open?a:q)}<small>${open?'Wie gut wusstest du es?':'Antippen oder Leertaste zum Umdrehen'}</small></button><div class="row">${speakBtn(open?a:q,open?al:ql)}${open?'<button data-g="0">1 Nochmal</button><button data-g="1">2 Schwer</button><button data-g="2">3 Gewusst</button>':''}</div>${open?example(cur):''}<div class="row"><button id="pv" ${back.length?'':'disabled'}>← Zurück</button><button id="nx">Weiter →</button></div>`;
@@ -101,6 +104,7 @@ function render(){
    h+=msg?`<p><b>${esc(msg)}</b></p>${example(cur)}${speakBtn(cur.ex||cur.es,'es')} <button class="on" id="nx">Weiter</button>`:'';
   }
  }
+ if(view==='Karten'||view==='Heute')h=bar()+h;
  main.innerHTML=h;
  if(view==='Liste')list('');
  if(view==='Schreiben'&&!msg)$('#ans')?.focus();
@@ -113,6 +117,7 @@ function answer(x){const a=view==='Lücke'?cur.form:sides(cur)[1];
  rate(cur,ok?2:0);msg=ok?'Richtig: '+a:'Nicht ganz. Richtig ist: '+a;render()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.go)go(d.go);
+ else if(d.f){flt=d.f;go('Karten')}
  else if(d.say)say(d.say,d.l);
  else if(b.id==='flip'){open=!open;render()}
  else if(d.g){rate(cur,+d.g);next()}
